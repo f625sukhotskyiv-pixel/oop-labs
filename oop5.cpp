@@ -1,138 +1,140 @@
-
 #include <iostream>
-#include <iomanip>
 #include <string>
-#include <vector>
-#include <clocale>
-
+#include <limits>
 #ifdef _WIN32
 #include <windows.h>
 #endif
 
-using namespace std;
-
-class Employee {
+class Worker {
 protected:
-    int id;
-    string fullName;
-    string position;
+    std::string fullName;
+    std::string position;
 
 public:
-    Employee(int id = 0, const string& fullName = "Невідомо", const string& position = "Працівник")
-        : id(id), fullName(fullName), position(position) {}
-
-    virtual ~Employee() = default;
+    Worker(const std::string& fullName = "", const std::string& position = "")
+        : fullName(fullName), position(position) {}
+    virtual ~Worker() = default;
 
     virtual double calculateSalary() const {
         return 0.0;
     }
 
     virtual void printInfo() const {
-        cout << "Табельний №: " << id << "\n"
-             << "ПІБ:         " << fullName << "\n"
-             << "Посада:      " << position << "\n"
-             << "Нараховано:  " << fixed << setprecision(2)
-             << calculateSalary() << " грн\n";
+        std::cout << "Працівник: " << fullName << " | Посада: " << position << std::endl;
     }
 };
 
-class HourlyEmployee : public Employee {
+class HourlyWorker : public Worker {
 private:
     double hourlyRate;
-    double hoursWorked;
+    int hoursWorked;
 
 public:
-    HourlyEmployee(int id, const string& fullName, const string& position,
-                   double hourlyRate, double hoursWorked)
-        : Employee(id, fullName, position),
-          hourlyRate(hourlyRate >= 0.0 ? hourlyRate : 0.0),
-          hoursWorked(hoursWorked >= 0.0 ? hoursWorked : 0.0) {}
+    HourlyWorker(const std::string& fullName, const std::string& position, double hourlyRate, int hoursWorked)
+        : Worker(fullName, position), hourlyRate(hourlyRate), hoursWorked(hoursWorked) {}
 
     double calculateSalary() const override {
         return hourlyRate * hoursWorked;
     }
 
     void printInfo() const override {
-        cout << "[Службовець з погодинною оплатою]\n";
-        Employee::printInfo();
-        cout << fixed << setprecision(2)
-             << "Деталі:      " << hoursWorked << " год * "
-             << hourlyRate << " грн/год\n";
+        std::cout << "[Погодинна оплата] " << fullName
+                  << " | Посада: " << position
+                  << " | Ставка: " << hourlyRate << " грн/год"
+                  << " | Годин: " << hoursWorked
+                  << " | Зарплата: " << calculateSalary() << " грн" << std::endl;
     }
 };
 
-class SalariedEmployee : public Employee {
+class SalariedWorker : public Worker {
 private:
-    double monthlySalary;
-    double bonusPercent;
+    double baseSalary;
+    double bonus;
 
 public:
-    SalariedEmployee(int id, const string& fullName, const string& position,
-                     double monthlySalary, double bonusPercent = 0.0)
-        : Employee(id, fullName, position),
-          monthlySalary(monthlySalary >= 0.0 ? monthlySalary : 0.0),
-          bonusPercent(bonusPercent >= 0.0 ? bonusPercent : 0.0) {}
+    SalariedWorker(const std::string& fullName, const std::string& position, double baseSalary, double bonus)
+        : Worker(fullName, position), baseSalary(baseSalary), bonus(bonus) {}
 
     double calculateSalary() const override {
-        return monthlySalary * (1.0 + bonusPercent / 100.0);
+        return baseSalary + bonus;
     }
 
     void printInfo() const override {
-        cout << "[Службовець з окладом]\n";
-        Employee::printInfo();
-        cout << fixed << setprecision(2)
-             << "Деталі:      оклад " << monthlySalary << " грн, премія "
-             << bonusPercent << "%\n";
+        std::cout << "[Оклад] " << fullName
+                  << " | Посада: " << position
+                  << " | Оклад: " << baseSalary << " грн"
+                  << " | Премія: " << bonus << " грн"
+                  << " | Зарплата: " << calculateSalary() << " грн" << std::endl;
     }
 };
-
-void processPayroll(const string& setTitle, const vector<Employee*>& staff) {
-    cout << "========================================================\n";
-    cout << setTitle << "\n";
-    cout << "========================================================\n";
-
-    double totalPayroll = 0.0;
-    for (const Employee* emp : staff) {
-        emp->printInfo();
-        totalPayroll += emp->calculateSalary();
-        cout << "--------------------------------------------------------\n";
-    }
-
-    cout << fixed << setprecision(2);
-    cout << "Загальний фонд оплати праці: " << totalPayroll << " грн\n\n";
-}
 
 int main() {
 #ifdef _WIN32
     SetConsoleOutputCP(65001);
     SetConsoleCP(65001);
 #endif
-    setlocale(LC_ALL, "");
 
-    HourlyEmployee demoHourly(100, "Демо Працівник", "Розробник", 300.0, 10.0);
-    Employee* basePtr = &demoHourly;
-    Employee& baseRef = demoHourly;
+    std::string name1, pos1;
+    double rate;
+    int hours;
 
-    cout << "=== Демонстрація механізму зв'язування ===\n" << fixed << setprecision(2);
-    cout << "Виклик через об'єкт (раннє зв'язування):     " << demoHourly.calculateSalary() << " грн\n";
-    cout << "Виклик через вказівник (пізнє зв'язування):  " << basePtr->calculateSalary() << " грн\n";
-    cout << "Виклик через посилання (пізнє зв'язування):  " << baseRef.calculateSalary() << " грн\n\n";
+    std::cout << "=== Введення даних для службовця з погодинною оплатою ===" << std::endl;
+    std::cout << "ПІБ: ";
+    std::getline(std::cin, name1);
+    std::cout << "Посада: ";
+    std::getline(std::cin, pos1);
+    std::cout << "Погодинна ставка (грн): ";
+    std::cin >> rate;
+    std::cout << "Кількість відпрацьованих годин: ";
+    std::cin >> hours;
 
-    vector<Employee*> dataset1 = {
-        new HourlyEmployee(101, "Коваленко Олександр Ігорович", "Junior C++ Developer", 320.0, 140.0),
-        new SalariedEmployee(102, "Мельник Ірина Василівна", "Project Manager", 52000.0, 15.0)
-    };
-    processPayroll("КОМПЛЕКТ ВХІДНИХ ДАНИХ №1 (Відділ розробки)", dataset1);
+    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
 
-    vector<Employee*> dataset2 = {
-        new HourlyEmployee(201, "Шевченко Тарас Андрійович", "QA Automation Engineer", 450.0, 168.0),
-        new SalariedEmployee(202, "Бондаренко Софія Олегівна", "System Analyst", 48000.0, 10.0),
-        new HourlyEmployee(203, "Ткаченко Максим Петрович", "Technical Support Specialist", 250.0, 96.0)
-    };
-    processPayroll("КОМПЛЕКТ ВХІДНИХ ДАНИХ №2 (Відділ тестування та підтримки)", dataset2);
+    std::string name2, pos2;
+    double salary, bonus;
 
-    for (Employee* emp : dataset1) delete emp;
-    for (Employee* emp : dataset2) delete emp;
+    std::cout << "\n=== Введення даних для службовця з окладом ===" << std::endl;
+    std::cout << "ПІБ: ";
+    std::getline(std::cin, name2);
+    std::cout << "Посада: ";
+    std::getline(std::cin, pos2);
+    std::cout << "Місячний оклад (грн): ";
+    std::cin >> salary;
+    std::cout << "Премія (грн): ";
+    std::cin >> bonus;
+
+    if (rate < 0 || hours < 0 || salary < 0 || bonus < 0) {
+        std::cout << "\nПомилка: числові значення не можуть бути від'ємними." << std::endl;
+        return 1;
+    }
+
+    HourlyWorker hourlyObj(name1, pos1, rate, hours);
+    SalariedWorker salariedObj(name2, pos2, salary, bonus);
+
+    std::cout << "\n=== 1. Раннє зв'язування (виклик через об'єкти) ===" << std::endl;
+    std::cout << "Зарплата (погодинно): " << hourlyObj.calculateSalary() << " грн" << std::endl;
+    std::cout << "Зарплата (оклад): " << salariedObj.calculateSalary() << " грн" << std::endl;
+
+    std::cout << "\n=== 2. Пізнє зв'язування (вказівники базового класу Worker*) ===" << std::endl;
+    Worker* staff[2];
+    staff[0] = new HourlyWorker(name1, pos1, rate, hours);
+    staff[1] = new SalariedWorker(name2, pos2, salary, bonus);
+
+    double totalPayroll = 0.0;
+    for (int i = 0; i < 2; ++i) {
+        staff[i]->printInfo();
+        totalPayroll += staff[i]->calculateSalary();
+    }
+
+    std::cout << "\nЗагальний фонд оплати праці: " << totalPayroll << " грн" << std::endl;
+
+    std::cout << "\n=== 3. Пізнє зв'язування (посилання базового класу Worker&) ===" << std::endl;
+    Worker& refWorker = hourlyObj;
+    std::cout << "Виклик через посилання Worker&: " << refWorker.calculateSalary() << " грн" << std::endl;
+
+    for (int i = 0; i < 2; ++i) {
+        delete staff[i];
+    }
 
     return 0;
 }
