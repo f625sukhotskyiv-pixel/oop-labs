@@ -1,244 +1,183 @@
-
-#include <fstream>
 #include <iostream>
-#include <stdexcept>
+#include <fstream>
 #include <string>
-#include <type_traits>
 #include <vector>
+using namespace std;
 
 template <typename T>
-int replaceByValue(T* arr, int size, const T& oldValue, const T& newValue) {
-    if (arr == nullptr || size <= 0) {
-        throw std::invalid_argument("Некоректний вказівник на масив або його розмір.");
+void replaceElement(T* arr, int size, int idx, T newValue)
+{
+    if (idx < 0 || idx >= size) {
+        cout << "Помилка: індекс поза межами масиву" << endl;
+        return;
     }
-    int replacedCount = 0;
-    for (int i = 0; i < size; ++i) {
-        if (arr[i] == oldValue) {
-            arr[i] = newValue;
-            ++replacedCount;
-        }
-    }
-    return replacedCount;
+    arr[idx] = newValue;
 }
 
 template <typename T>
-void replaceAtIndex(T* arr, int size, int index, const T& newValue) {
-    if (arr == nullptr || size <= 0) {
-        throw std::invalid_argument("Некоректний вказівник на масив або його розмір.");
+void swapElements(T* arr, int size, int i, int j)
+{
+    if (i < 0 || i >= size || j < 0 || j >= size) {
+        cout << "Помилка: індекс поза межами масиву" << endl;
+        return;
     }
-    if (index < 0 || index >= size) {
-        throw std::out_of_range("Індекс елемента виходить за межі масиву.");
-    }
-    arr[index] = newValue;
+    T tmp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = tmp;
 }
 
 template <typename T>
-void printArray(const T* arr, int size, const std::string& label = "") {
-    if (!label.empty()) {
-        std::cout << label << ": ";
-    }
-    std::cout << "[ ";
-    for (int i = 0; i < size; ++i) {
-        std::cout << arr[i] << (i < size - 1 ? ", " : " ");
-    }
-    std::cout << "]\n";
+void printArray(const T* arr, int size)
+{
+    for (int i = 0; i < size; i++) cout << arr[i] << " ";
+    cout << endl;
 }
 
-template <typename T>
-class FileHandler {
-protected:
-    std::fstream fileStream;
-    std::string fileName;
+void task1()
+{
+    cout << "===== ЗАВДАННЯ 1 =====" << endl;
+
+    int a[5] = {1, 2, 3, 4, 5};
+    cout << "Комплект 1 (int):" << endl;
+    printArray(a, 5);
+    swapElements(a, 5, 0, 4);
+    cout << "Після обміну a[0] <-> a[4]: ";
+    printArray(a, 5);
+    replaceElement(a, 5, 2, 99);
+    cout << "Після заміни a[2] на 99: ";
+    printArray(a, 5);
+
+    double b[4] = {1.5, 2.5, 3.5, 4.5};
+    cout << "\nКомплект 2 (double):" << endl;
+    printArray(b, 4);
+    swapElements(b, 4, 1, 3);
+    cout << "Після обміну b[1] <-> b[3]: ";
+    printArray(b, 4);
+    replaceElement(b, 4, 0, 10.25);
+    cout << "Після заміни b[0] на 10.25: ";
+    printArray(b, 4);
+
+    char c[3] = {'A', 'B', 'C'};
+    cout << "\nКомплект 3 (char):" << endl;
+    printArray(c, 3);
+    swapElements(c, 3, 0, 2);
+    cout << "Після обміну c[0] <-> c[2]: ";
+    printArray(c, 3);
+}
+
+template <class T>
+class FileHandler
+{
+private:
+    fstream file;
+    string fileName;
 
 public:
-    FileHandler() = default;
-    explicit FileHandler(const std::string& name) : fileName(name) {}
+    FileHandler() {}
+    ~FileHandler() { close(); }
 
-    virtual ~FileHandler() {
-        close();
+    bool open(const string& name)
+    {
+        return open(name, ios::out | ios::trunc);
     }
 
-    virtual bool open(const std::string& name, std::ios::openmode mode) {
+    bool open(const string& name, ios::openmode mode)
+    {
         close();
         fileName = name;
-        fileStream.open(fileName, mode);
-        return fileStream.is_open();
-    }
-
-    virtual bool write(const std::vector<T>& data) = 0;
-
-    virtual bool read(std::vector<T>& data) = 0;
-
-    void close() {
-        if (fileStream.is_open()) {
-            fileStream.close();
+        file.open(name, mode);
+        if (!file.is_open()) {
+            cout << "Помилка відкриття файлу: " << name << endl;
+            return false;
         }
+        return true;
     }
 
-    std::string getFileName() const {
-        return fileName;
+    void close()
+    {
+        if (file.is_open()) file.close();
+    }
+
+    bool write(const T& value)
+    {
+        if (!file.is_open()) return false;
+        file << value << '\n';
+        return file.good();
+    }
+
+    bool write(const T* arr, int size)
+    {
+        for (int i = 0; i < size; i++)
+            if (!write(arr[i])) return false;
+        return true;
+    }
+
+    bool write(const vector<T>& v)
+    {
+        for (const T& x : v)
+            if (!write(x)) return false;
+        return true;
+    }
+
+    bool read(T& value)
+    {
+        if (!file.is_open()) return false;
+        return static_cast<bool>(file >> value);
+    }
+
+    vector<T> read()
+    {
+        vector<T> result;
+        T value;
+        while (read(value)) result.push_back(value);
+        return result;
     }
 };
 
-template <typename T>
-class TextFileHandler : public FileHandler<T> {
-public:
-    using FileHandler<T>::FileHandler;
+template <class T>
+void testFile(const string& fname, const vector<T>& data)
+{
+    FileHandler<T> fh;
 
-    bool open(const std::string& name, std::ios::openmode mode) override {
-        return FileHandler<T>::open(name, mode);
-    }
+    if (!fh.open(fname)) return;
+    fh.write(data);
+    fh.close();
 
-    bool write(const std::vector<T>& data) override {
-        if (!this->fileStream.is_open()) {
-            return false;
-        }
-        for (const auto& item : data) {
-            this->fileStream << item << "\n";
-        }
-        this->fileStream.flush();
-        return !this->fileStream.fail();
-    }
+    if (!fh.open(fname, ios::in)) return;
+    vector<T> res = fh.read();
+    fh.close();
 
-    bool read(std::vector<T>& data) override {
-        if (!this->fileStream.is_open()) {
-            return false;
-        }
-        data.clear();
-        T item;
-        while (this->fileStream >> item) {
-            data.push_back(item);
-        }
-        return this->fileStream.eof() || !this->fileStream.fail();
-    }
-};
-
-template <typename T>
-class BinaryFileHandler : public FileHandler<T> {
-    static_assert(std::is_trivially_copyable<T>::value,
-                  "BinaryFileHandler підтримує лише тривіально копійовані типи.");
-
-public:
-    using FileHandler<T>::FileHandler;
-
-    bool open(const std::string& name, std::ios::openmode mode) override {
-        return FileHandler<T>::open(name, mode | std::ios::binary);
-    }
-
-    bool write(const std::vector<T>& data) override {
-        if (!this->fileStream.is_open()) {
-            return false;
-        }
-        std::size_t count = data.size();
-        this->fileStream.write(reinterpret_cast<const char*>(&count), sizeof(count));
-        if (count > 0) {
-            this->fileStream.write(reinterpret_cast<const char*>(data.data()),
-                                   static_cast<std::streamsize>(count * sizeof(T)));
-        }
-        this->fileStream.flush();
-        return !this->fileStream.fail();
-    }
-
-    bool read(std::vector<T>& data) override {
-        if (!this->fileStream.is_open()) {
-            return false;
-        }
-        data.clear();
-        std::size_t count = 0;
-        this->fileStream.read(reinterpret_cast<char*>(&count), sizeof(count));
-        if (this->fileStream.fail()) {
-            return false;
-        }
-        data.resize(count);
-        if (count > 0) {
-            this->fileStream.read(reinterpret_cast<char*>(data.data()),
-                                  static_cast<std::streamsize>(count * sizeof(T)));
-        }
-        return !this->fileStream.fail();
-    }
-};
-
-template <typename T>
-void demonstrateFileOperations(FileHandler<T>& handler,
-                               const std::string& filename,
-                               const std::vector<T>& sourceData,
-                               const std::string& modeDescription) {
-    std::cout << "--- " << modeDescription << " (" << filename << ") ---\n";
-
-    if (!handler.open(filename, std::ios::out | std::ios::trunc)) {
-        std::cerr << "Помилка відкривання файла для запису!\n";
-        return;
-    }
-    if (handler.write(sourceData)) {
-        std::cout << "Дані успішно записано у файл.\n";
-    }
-    handler.close();
-
-    std::vector<T> loadedData;
-    if (!handler.open(filename, std::ios::in)) {
-        std::cerr << "Помилка відкривання файла для читання!\n";
-        return;
-    }
-    if (handler.read(loadedData)) {
-        std::cout << "Зчитані з файла дані: [ ";
-        for (std::size_t i = 0; i < loadedData.size(); ++i) {
-            std::cout << loadedData[i] << (i < loadedData.size() - 1 ? ", " : " ");
-        }
-        std::cout << "]\n";
-    }
-    handler.close();
+    cout << "Файл " << fname << ": ";
+    for (const T& x : res) cout << x << " ";
+    cout << endl;
 }
 
-int main() {
-    try {
-        std::cout << "========================================================\n";
-        std::cout << "КОМПЛЕКТ ВХІДНИХ ДАНИХ №1 (Тип: int)\n";
-        std::cout << "========================================================\n";
+void task2()
+{
+    cout << "\n===== ЗАВДАННЯ 2 =====" << endl;
 
-        const int sizeInt = 6;
-        int arrInt[sizeInt] = {12, 45, 7, 45, 89, 23};
+    testFile<int>("ints.txt", {10, 20, 30, 40, 50});
+    testFile<double>("doubles.txt", {1.5, 2.25, 3.75});
+    testFile<string>("words.txt", {"alpha", "beta", "gamma"});
 
-        printArray(arrInt, sizeInt, "Початковий масив");
-        int countInt = replaceByValue(arrInt, sizeInt, 45, 99);
-        std::cout << "Заміна значення 45 -> 99 (виконано замін: " << countInt << ")\n";
-        printArray(arrInt, sizeInt, "Після заміни за значенням");
+    int arr[3] = {7, 8, 9};
+    FileHandler<int> fh;
+    fh.open("ints2.txt");
+    fh.write(arr, 3);
+    fh.write(100);
+    fh.close();
 
-        replaceAtIndex(arrInt, sizeInt, 2, 50);
-        printArray(arrInt, sizeInt, "Після заміни індексу [2] на 50");
+    fh.open("ints2.txt", ios::in);
+    int x;
+    cout << "ints2.txt (по одному): ";
+    while (fh.read(x)) cout << x << " ";
+    cout << endl;
+    fh.close();
+}
 
-        std::vector<int> vecInt(arrInt, arrInt + sizeInt);
-        TextFileHandler<int> textIntHandler;
-        BinaryFileHandler<int> binIntHandler;
-
-        demonstrateFileOperations(textIntHandler, "data_int.txt", vecInt, "Текстовий файл");
-        demonstrateFileOperations(binIntHandler, "data_int.bin", vecInt, "Бінарний файл");
-
-        std::cout << "\n========================================================\n";
-        std::cout << "КОМПЛЕКТ ВХІДНИХ ДАНИХ №2 (Тип: double)\n";
-        std::cout << "========================================================\n";
-
-        const int sizeDouble = 5;
-        double arrDouble[sizeDouble] = {36.6, 37.2, 36.6, 38.0, 36.9};
-
-        printArray(arrDouble, sizeDouble, "Початковий масив");
-        int countDouble = replaceByValue(arrDouble, sizeDouble, 36.6, 36.5);
-        std::cout << "Заміна значення 36.6 -> 36.5 (виконано замін: " << countDouble << ")\n";
-        printArray(arrDouble, sizeDouble, "Після заміни за значенням");
-
-        replaceAtIndex(arrDouble, sizeDouble, 3, 37.5);
-        printArray(arrDouble, sizeDouble, "Після заміни індексу [3] на 37.5");
-
-        std::vector<double> vecDouble(arrDouble, arrDouble + sizeDouble);
-        TextFileHandler<double> textDoubleHandler;
-        BinaryFileHandler<double> binDoubleHandler;
-
-        demonstrateFileOperations(textDoubleHandler, "data_double.txt", vecDouble, "Текстовий файл");
-        demonstrateFileOperations(binDoubleHandler, "data_double.bin", vecDouble, "Бінарний файл");
-
-    } catch (const std::exception& ex) {
-        std::cerr << "Виняток під час виконання: " << ex.what() << "\n";
-        return 1;
-    }
-
+int main()
+{
+    task1();
+    task2();
     return 0;
 }
