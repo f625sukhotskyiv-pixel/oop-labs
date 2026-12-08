@@ -10,11 +10,7 @@
 #include <windows.h>
 #endif
 
-// ============================================================================
-// Ієрархія власних класів виняткових ситуацій
-// ============================================================================
 
-// Базовий клас винятків для класу Rectangle
 class RectangleException : public std::exception {
 protected:
     std::string message;
@@ -25,33 +21,27 @@ public:
     }
 };
 
-// Похідний виняток: некоректні значення при встановленні чи зміні полів
 class InvalidDimensionException : public RectangleException {
 public:
     explicit InvalidDimensionException(const std::string& msg)
         : RectangleException("Помилка встановлення параметрів: " + msg) {}
 };
 
-// Похідний виняток: спроба читання або використання неініціалізованих полів
 class UninitializedRectangleException : public RectangleException {
 public:
     explicit UninitializedRectangleException(const std::string& msg)
         : RectangleException("Помилка читання полів: " + msg) {}
 };
 
-// ============================================================================
-// Клас ПРЯМОКУТНИК (Rectangle)
-// ============================================================================
 class Rectangle {
 private:
-    double a;           // Довжина сторони a
-    double b;           // Довжина сторони b
-    double diagonal;    // Довжина діагоналі
-    double perimeter;   // Периметр прямокутника
-    double area;        // Площа прямокутника
-    bool initialized;   // Ознака коректної ініціалізації об'єкта
+    double a; 
+    double b;      
+    double diagonal;    
+    double perimeter;
+    double area;        
+    bool initialized;
 
-    // Допоміжний метод валідації числового значення сторони
     void validateValue(double value, const std::string& paramName) const {
         if (std::isnan(value) || std::isinf(value)) {
             throw InvalidDimensionException(
@@ -71,7 +61,6 @@ private:
         }
     }
 
-    // Перевірка, чи ініціалізовано прямокутник перед читанням його полів
     void ensureInitialized() const {
         if (!initialized) {
             throw UninitializedRectangleException(
@@ -80,33 +69,27 @@ private:
         }
     }
 
-    // Автоматичний перерахунок діагоналі, периметра та площі
     void recalculate() {
-        diagonal = std::hypot(a, b);   // sqrt(a^2 + b^2) без проміжного переповнення
+        diagonal = std::hypot(a, b);   
         perimeter = 2.0 * (a + b);
         area = a * b;
     }
 
 public:
-    // 1. Конструктор за замовчуванням (створює неініціалізований об'єкт)
     Rectangle()
         : a(0.0), b(0.0), diagonal(0.0), perimeter(0.0), area(0.0), initialized(false) {}
 
-    // 2. Конструктор з параметрами
     Rectangle(double sideA, double sideB)
         : a(0.0), b(0.0), diagonal(0.0), perimeter(0.0), area(0.0), initialized(false) {
         setSides(sideA, sideB);
     }
 
-    // 3. Конструктор копіювання
     Rectangle(const Rectangle& other)
         : a(other.a), b(other.b), diagonal(other.diagonal),
           perimeter(other.perimeter), area(other.area), initialized(other.initialized) {}
 
-    // Деструктор
     ~Rectangle() = default;
 
-    // --- Методи встановлення значень полів (сеттери) з обробкою винятків ---
     void setSides(double sideA, double sideB) {
         validateValue(sideA, "a");
         validateValue(sideB, "b");
@@ -134,7 +117,6 @@ public:
         }
     }
 
-    // --- Методи читання значень полів (геттери) з обробкою винятків ---
     double getA() const {
         ensureInitialized();
         return a;
@@ -160,8 +142,6 @@ public:
         return area;
     }
 
-    // --- Перевантаження унарного оператора ++ (пропорційне збільшення сторін) ---
-    // Префіксна форма: збільшує сторону 'a' на 1, а 'b' масштабує пропорційно (b_new = b * (a + 1) / a)
     Rectangle& operator++() {
         ensureInitialized();
         double newA = a + 1.0;
@@ -177,15 +157,12 @@ public:
         return *this;
     }
 
-    // Постфіксна форма ++
     Rectangle operator++(int) {
         Rectangle temp = *this;
         ++(*this);
         return temp;
     }
 
-    // --- Перевантаження унарного оператора -- (пропорційне зменшення сторін) ---
-    // Префіксна форма: зменшує сторону 'a' на 1, а 'b' масштабує пропорційно (b_new = b * (a - 1) / a)
     Rectangle& operator--() {
         ensureInitialized();
         double newA = a - 1.0;
@@ -206,36 +183,29 @@ public:
         return *this;
     }
 
-    // Постфіксна форма --
     Rectangle operator--(int) {
         Rectangle temp = *this;
         --(*this);
         return temp;
     }
 
-    // --- Перевантаження методів розрахунку площі (calculateArea) ---
-    // 1. Площа поточного прямокутника
     double calculateArea() const {
         ensureInitialized();
         return a * b;
     }
 
-    // 2. Площа прямокутника при заданому коефіцієнті масштабування сторін
     double calculateArea(double scaleFactor) const {
         ensureInitialized();
         validateValue(scaleFactor, "коефіцієнт масштабування");
         return (a * scaleFactor) * (b * scaleFactor);
     }
 
-    // 3. Площа для довільних переданих сторін без зміни стану поточного об'єкта
     double calculateArea(double customA, double customB) const {
         validateValue(customA, "customA");
         validateValue(customB, "customB");
         return customA * customB;
     }
 
-    // --- Перевантаження методів виведення даних про фігуру (printInfo) ---
-    // 1. Повний вивід усіх параметрів прямокутника
     void printInfo() const {
         ensureInitialized();
         std::cout << std::fixed << std::setprecision(2);
@@ -246,7 +216,6 @@ public:
                   << "  Площа S     : " << area << "\n";
     }
 
-    // 2. Стислий або повний вивід залежно від прапорця compact
     void printInfo(bool compact) const {
         ensureInitialized();
         if (compact) {
@@ -258,7 +227,6 @@ public:
         }
     }
 
-    // 3. Вивід даних про фігуру із заголовком (міткою)
     void printInfo(const std::string& label) const {
         ensureInitialized();
         std::cout << "=== " << label << " ===\n";
@@ -266,9 +234,6 @@ public:
     }
 };
 
-// ============================================================================
-// Головна функція програми
-// ============================================================================
 int main() {
 #ifdef _WIN32
     SetConsoleOutputCP(65001);
@@ -278,15 +243,14 @@ int main() {
     std::cout << "ЛАБОРАТОРНА РОБОТА №3. ВАРІАНТ 11 (КЛАС ПРЯМОКУТНИК)\n";
     std::cout << "-----------------------------------------------------\n\n";
 
-    // --- КОМПЛЕКТ ВХІДНИХ ДАНИХ №1 (цілочисельні сторони: a = 3.0, b = 4.0) ---
     try {
         Rectangle rect1(3.0, 4.0);
         rect1.printInfo("Комплект №1: Початковий прямокутник (a = 3, b = 4)");
 
-        ++rect1; // Пропорційне збільшення (відношення a/b = 0.75 зберігається)
+        ++rect1;
         rect1.printInfo("Комплект №1: Після префіксного ++rect1");
 
-        --rect1; // Пропорційне зменшення (повернення до початкових розмірів)
+        --rect1;
         rect1.printInfo("Комплект №1: Після префіксного --rect1");
 
         std::cout << std::fixed << std::setprecision(2);
@@ -299,14 +263,13 @@ int main() {
         std::cerr << "[Виняток у Комплекті №1]: " << ex.what() << "\n\n";
     }
 
-    // --- КОМПЛЕКТ ВХІДНИХ ДАНИХ №2 (дробові сторони: a = 5.5, b = 8.2) ---
     try {
         Rectangle rect2;
         rect2.setSides(5.5, 8.2);
         std::cout << "Комплект №2 (стислий формат): ";
         rect2.printInfo(true);
 
-        Rectangle beforeInc = rect2++; // Постфіксне пропорційне збільшення
+        Rectangle beforeInc = rect2++;
         std::cout << "Комплект №2 до постфіксного rect2++ : ";
         beforeInc.printInfo(true);
         std::cout << "Комплект №2 після постфіксного rect2++: ";
@@ -317,10 +280,8 @@ int main() {
         std::cerr << "[Виняток у Комплекті №2]: " << ex.what() << "\n\n";
     }
 
-    // --- ТЕСТУВАННЯ ОБРОБКИ ВИНЯТКОВИХ СИТУАЦІЙ ---
     std::cout << "=== Тестування виняткових ситуацій ===\n";
 
-    // Тест 1: Спроба читання полів неініціалізованого прямокутника
     try {
         Rectangle emptyRect;
         std::cout << "Спроба прочитати площу порожнього прямокутника...\n";
@@ -328,14 +289,12 @@ int main() {
         std::cout << "Площа: " << s << "\n";
     }
     catch (const UninitializedRectangleException& ex) {
-        // Похідний виняток перехоплюється раніше за базовий
         std::cerr << "  [Перехоплено UninitializedRectangleException] " << ex.what() << "\n";
     }
     catch (const RectangleException& ex) {
         std::cerr << "  [Перехоплено базовий виняток] " << ex.what() << "\n";
     }
 
-    // Тест 2: Передача некоректної (від'ємної) сторони
     try {
         std::cout << "Спроба створити прямокутник зі сторонами (-4.0, 5.0)...\n";
         Rectangle invalidRect(-4.0, 5.0);
@@ -347,7 +306,6 @@ int main() {
         std::cerr << "  [Перехоплено базовий виняток] " << ex.what() << "\n";
     }
 
-    // Тест 3: Надмірне зменшення сторін оператором --
     try {
         Rectangle smallRect(0.8, 1.6);
         std::cout << "Спроба застосувати -- до прямокутника зі стороною a = 0.8...\n";
@@ -360,7 +318,6 @@ int main() {
         std::cerr << "  [Перехоплено базовий виняток] " << ex.what() << "\n";
     }
 
-    // --- ДОДАТКОВЕ ІНТЕРАКТИВНЕ ВВЕДЕННЯ КОРИСТУВАЧА ---
     std::cout << "\n=== Перевірка з власними даними користувача ===\n";
     try {
         double userA, userB;
