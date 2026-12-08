@@ -1,409 +1,379 @@
-#define NOMINMAX
-#include <algorithm>
-#include <cstddef>
-#include <exception>
 #include <iostream>
+#include <cmath>
+#include <stdexcept>
 #include <string>
-#include <vector>
+#include <iomanip>
 
 #ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOGDI
 #include <windows.h>
 #endif
 
-class DictException : public std::exception {
+// ============================================================================
+// Ієрархія власних класів виняткових ситуацій
+// ============================================================================
+
+// Базовий клас винятків для класу Rectangle
+class RectangleException : public std::exception {
 protected:
-    std::string message_;
+    std::string message;
 public:
-    explicit DictException(const std::string& msg) : message_(msg) {}
-    const char* what() const noexcept override { return message_.c_str(); }
+    explicit RectangleException(const std::string& msg) : message(msg) {}
+    const char* what() const noexcept override {
+        return message.c_str();
+    }
 };
 
-// Звернення до поля-вказівника, який не ініціалізований
-class NullPointerException : public DictException {
+// Похідний виняток: некоректні значення при встановленні чи зміні полів
+class InvalidDimensionException : public RectangleException {
 public:
-    explicit NullPointerException(const std::string& field)
-        : DictException("Звернення до неініціалізованого поля-вказівника: " + field) {}
+    explicit InvalidDimensionException(const std::string& msg)
+        : RectangleException("Помилка встановлення параметрів: " + msg) {}
 };
 
-class WordNotFoundException : public DictException {
+// Похідний виняток: спроба читання або використання неініціалізованих полів
+class UninitializedRectangleException : public RectangleException {
 public:
-    explicit WordNotFoundException(const std::string& word)
-        : DictException("Слово \"" + word + "\" не знайдено у словнику") {}
+    explicit UninitializedRectangleException(const std::string& msg)
+        : RectangleException("Помилка читання полів: " + msg) {}
 };
 
-class DuplicateWordException : public DictException {
-public:
-    explicit DuplicateWordException(const std::string& word)
-        : DictException("Слово \"" + word + "\" вже є у словнику") {}
-};
-
-class EmptyWordException : public DictException {
-public:
-    EmptyWordException()
-        : DictException("Слово або переклад не може бути порожнім рядком") {}
-};
-
-int compareAlphabetical(const std::string& a, const std::string& b);
-
-class Slovo {
+// ============================================================================
+// Клас ПРЯМОКУТНИК (Rectangle)
+// ============================================================================
+class Rectangle {
 private:
-    std::string* ukr_;
-    std::string* eng_;
+    double a;           // Довжина сторони a
+    double b;           // Довжина сторони b
+    double diagonal;    // Довжина діагоналі
+    double perimeter;   // Периметр прямокутника
+    double area;        // Площа прямокутника
+    bool initialized;   // Ознака коректної ініціалізації об'єкта
+
+    // Допоміжний метод валідації числового значення сторони
+    void validateValue(double value, const std::string& paramName) const {
+        if (std::isnan(value) || std::isinf(value)) {
+            throw InvalidDimensionException(
+                "параметр '" + paramName + "' має бути скінченним числом."
+            );
+        }
+        if (value <= 0.0) {
+            throw InvalidDimensionException(
+                "параметр '" + paramName + "' має бути більшим за 0 (отримано: " +
+                std::to_string(value) + ")."
+            );
+        }
+        if (value > 1e150) {
+            throw InvalidDimensionException(
+                "параметр '" + paramName + "' занадто великий (ризик переповнення)."
+            );
+        }
+    }
+
+    // Перевірка, чи ініціалізовано прямокутник перед читанням його полів
+    void ensureInitialized() const {
+        if (!initialized) {
+            throw UninitializedRectangleException(
+                "об'єкт прямокутника не ініціалізовано (сторони a та b не задані)."
+            );
+        }
+    }
+
+    // Автоматичний перерахунок діагоналі, периметра та площі
+    void recalculate() {
+        diagonal = std::hypot(a, b);   // sqrt(a^2 + b^2) без проміжного переповнення
+        perimeter = 2.0 * (a + b);
+        area = a * b;
+    }
 
 public:
-    Slovo();
-    Slovo(const std::string& ukr, const std::string& eng);
-    Slovo(const Slovo& other);
-    Slovo& operator=(const Slovo& other);
-    ~Slovo();
+    // 1. Конструктор за замовчуванням (створює неініціалізований об'єкт)
+    Rectangle()
+        : a(0.0), b(0.0), diagonal(0.0), perimeter(0.0), area(0.0), initialized(false) {}
 
-    bool isInitialized() const;
+    // 2. Конструктор з параметрами
+    Rectangle(double sideA, double sideB)
+        : a(0.0), b(0.0), diagonal(0.0), perimeter(0.0), area(0.0), initialized(false) {
+        setSides(sideA, sideB);
+    }
 
-    const std::string& getUkr() const;
-    const std::string& getEng() const;
+    // 3. Конструктор копіювання
+    Rectangle(const Rectangle& other)
+        : a(other.a), b(other.b), diagonal(other.diagonal),
+          perimeter(other.perimeter), area(other.area), initialized(other.initialized) {}
 
-    void setUkr(const std::string& ukr);
-    void setEng(const std::string& eng);
+    // Деструктор
+    ~Rectangle() = default;
 
-    bool operator<(const Slovo& other) const;
-    bool operator>=(const Slovo& other) const;
-    bool operator==(const Slovo& other) const;
+    // --- Методи встановлення значень полів (сеттери) з обробкою винятків ---
+    void setSides(double sideA, double sideB) {
+        validateValue(sideA, "a");
+        validateValue(sideB, "b");
+        a = sideA;
+        b = sideB;
+        initialized = true;
+        recalculate();
+    }
 
-    friend std::ostream& operator<<(std::ostream& os, const Slovo& w);
+    void setA(double sideA) {
+        validateValue(sideA, "a");
+        a = sideA;
+        if (b > 0.0) {
+            initialized = true;
+            recalculate();
+        }
+    }
+
+    void setB(double sideB) {
+        validateValue(sideB, "b");
+        b = sideB;
+        if (a > 0.0) {
+            initialized = true;
+            recalculate();
+        }
+    }
+
+    // --- Методи читання значень полів (геттери) з обробкою винятків ---
+    double getA() const {
+        ensureInitialized();
+        return a;
+    }
+
+    double getB() const {
+        ensureInitialized();
+        return b;
+    }
+
+    double getDiagonal() const {
+        ensureInitialized();
+        return diagonal;
+    }
+
+    double getPerimeter() const {
+        ensureInitialized();
+        return perimeter;
+    }
+
+    double getArea() const {
+        ensureInitialized();
+        return area;
+    }
+
+    // --- Перевантаження унарного оператора ++ (пропорційне збільшення сторін) ---
+    // Префіксна форма: збільшує сторону 'a' на 1, а 'b' масштабує пропорційно (b_new = b * (a + 1) / a)
+    Rectangle& operator++() {
+        ensureInitialized();
+        double newA = a + 1.0;
+        double scale = newA / a;
+        double newB = b * scale;
+
+        validateValue(newA, "a");
+        validateValue(newB, "b");
+
+        a = newA;
+        b = newB;
+        recalculate();
+        return *this;
+    }
+
+    // Постфіксна форма ++
+    Rectangle operator++(int) {
+        Rectangle temp = *this;
+        ++(*this);
+        return temp;
+    }
+
+    // --- Перевантаження унарного оператора -- (пропорційне зменшення сторін) ---
+    // Префіксна форма: зменшує сторону 'a' на 1, а 'b' масштабує пропорційно (b_new = b * (a - 1) / a)
+    Rectangle& operator--() {
+        ensureInitialized();
+        double newA = a - 1.0;
+        if (newA <= 0.0) {
+            throw InvalidDimensionException(
+                "неможливо пропорційно зменшити сторони: нова довжина сторони 'a' <= 0."
+            );
+        }
+        double scale = newA / a;
+        double newB = b * scale;
+
+        validateValue(newA, "a");
+        validateValue(newB, "b");
+
+        a = newA;
+        b = newB;
+        recalculate();
+        return *this;
+    }
+
+    // Постфіксна форма --
+    Rectangle operator--(int) {
+        Rectangle temp = *this;
+        --(*this);
+        return temp;
+    }
+
+    // --- Перевантаження методів розрахунку площі (calculateArea) ---
+    // 1. Площа поточного прямокутника
+    double calculateArea() const {
+        ensureInitialized();
+        return a * b;
+    }
+
+    // 2. Площа прямокутника при заданому коефіцієнті масштабування сторін
+    double calculateArea(double scaleFactor) const {
+        ensureInitialized();
+        validateValue(scaleFactor, "коефіцієнт масштабування");
+        return (a * scaleFactor) * (b * scaleFactor);
+    }
+
+    // 3. Площа для довільних переданих сторін без зміни стану поточного об'єкта
+    double calculateArea(double customA, double customB) const {
+        validateValue(customA, "customA");
+        validateValue(customB, "customB");
+        return customA * customB;
+    }
+
+    // --- Перевантаження методів виведення даних про фігуру (printInfo) ---
+    // 1. Повний вивід усіх параметрів прямокутника
+    void printInfo() const {
+        ensureInitialized();
+        std::cout << std::fixed << std::setprecision(2);
+        std::cout << "  Сторона a   : " << a << "\n"
+                  << "  Сторона b   : " << b << "\n"
+                  << "  Діагональ d : " << diagonal << "\n"
+                  << "  Периметр P  : " << perimeter << "\n"
+                  << "  Площа S     : " << area << "\n";
+    }
+
+    // 2. Стислий або повний вивід залежно від прапорця compact
+    void printInfo(bool compact) const {
+        ensureInitialized();
+        if (compact) {
+            std::cout << std::fixed << std::setprecision(2);
+            std::cout << "Прямокутник [" << a << " x " << b << "] -> "
+                      << "d = " << diagonal << ", P = " << perimeter << ", S = " << area << "\n";
+        } else {
+            printInfo();
+        }
+    }
+
+    // 3. Вивід даних про фігуру із заголовком (міткою)
+    void printInfo(const std::string& label) const {
+        ensureInitialized();
+        std::cout << "=== " << label << " ===\n";
+        printInfo();
+    }
 };
 
-enum class Language { Ukrainian, English };
-
-class Slovnyk {
-private:
-    std::vector<Slovo> words_;
-    int indexOf(const std::string& ukr) const;
-
-public:
-    Slovnyk() = default;
-
-    Slovnyk operator+(const Slovo& w) const;
-    Slovnyk operator-(const Slovo& w) const;
-
-    void sort();
-    void sort(Language lang);
-
-    const Slovo& search(const std::string& word,
-                        Language lang = Language::Ukrainian) const;
-
-    void print() const;
-
-    std::size_t size() const;
-};
-
-static std::u32string decodeUtf8(const std::string& s) {
-    std::u32string result;
-    for (std::size_t i = 0; i < s.size();) {
-        unsigned char c = static_cast<unsigned char>(s[i]);
-        char32_t cp;
-        int len;
-        if (c < 0x80)              { cp = c;        len = 1; }
-        else if ((c >> 5) == 0x06) { cp = c & 0x1F; len = 2; }
-        else if ((c >> 4) == 0x0E) { cp = c & 0x0F; len = 3; }
-        else if ((c >> 3) == 0x1E) { cp = c & 0x07; len = 4; }
-        else                       { cp = c;        len = 1; }
-        for (int k = 1; k < len && i + k < s.size(); ++k)
-            cp = (cp << 6) | (static_cast<unsigned char>(s[i + k]) & 0x3F);
-        result.push_back(cp);
-        i += len;
-    }
-    return result;
-}
-
-static char32_t toLowerChar(char32_t c) {
-    if (c >= U'A' && c <= U'Z')     return c + 32;
-    if (c >= 0x0410 && c <= 0x042F) return c + 32;
-    switch (c) {
-        case 0x0490: return 0x0491;
-        case 0x0404: return 0x0454;
-        case 0x0406: return 0x0456;
-        case 0x0407: return 0x0457;
-    }
-    return c;
-}
-
-static const std::u32string UKR_ALPHABET =
-    U"\u0430\u0431\u0432\u0433\u0491\u0434\u0435\u0454\u0436\u0437\u0438"
-    U"\u0456\u0457\u0439\u043A\u043B\u043C\u043D\u043E\u043F\u0440\u0441"
-    U"\u0442\u0443\u0444\u0445\u0446\u0447\u0448\u0449\u044C\u044E\u044F";
-
-static int charRank(char32_t c) {
-    c = toLowerChar(c);
-    if (c < 0x80) return static_cast<int>(c);
-    std::size_t pos = UKR_ALPHABET.find(c);
-    if (pos != std::u32string::npos) return 0x100 + static_cast<int>(pos);
-    return 0x200 + static_cast<int>(c);
-}
-
-int compareAlphabetical(const std::string& a, const std::string& b) {
-    std::u32string ua = decodeUtf8(a);
-    std::u32string ub = decodeUtf8(b);
-    std::size_t n = std::min(ua.size(), ub.size());
-    for (std::size_t i = 0; i < n; ++i) {
-        int ra = charRank(ua[i]);
-        int rb = charRank(ub[i]);
-        if (ra != rb) return ra < rb ? -1 : 1;
-    }
-    if (ua.size() == ub.size()) return 0;
-    return ua.size() < ub.size() ? -1 : 1;
-}
-
-
-Slovo::Slovo() : ukr_(nullptr), eng_(nullptr) {}
-
-Slovo::Slovo(const std::string& ukr, const std::string& eng)
-    : ukr_(nullptr), eng_(nullptr) {
-    try {
-        setUkr(ukr);
-        setEng(eng);
-    }
-    catch (...) {
-        delete ukr_;
-        delete eng_;
-        throw;
-    }
-}
-
-Slovo::Slovo(const Slovo& other)
-    : ukr_(other.ukr_ ? new std::string(*other.ukr_) : nullptr),
-      eng_(other.eng_ ? new std::string(*other.eng_) : nullptr) {}
-
-Slovo& Slovo::operator=(const Slovo& other) {
-    if (this != &other) {
-        std::string* u = other.ukr_ ? new std::string(*other.ukr_) : nullptr;
-        std::string* e = other.eng_ ? new std::string(*other.eng_) : nullptr;
-        delete ukr_;
-        delete eng_;
-        ukr_ = u;
-        eng_ = e;
-    }
-    return *this;
-}
-
-Slovo::~Slovo() {
-    delete ukr_;
-    delete eng_;
-}
-
-bool Slovo::isInitialized() const {
-    return ukr_ != nullptr && eng_ != nullptr;
-}
-
-const std::string& Slovo::getUkr() const {
-    if (ukr_ == nullptr) throw NullPointerException("українське слово");
-    return *ukr_;
-}
-
-const std::string& Slovo::getEng() const {
-    if (eng_ == nullptr) throw NullPointerException("англійський переклад");
-    return *eng_;
-}
-
-void Slovo::setUkr(const std::string& ukr) {
-    if (ukr.empty()) throw EmptyWordException();
-    if (ukr_) *ukr_ = ukr;
-    else      ukr_ = new std::string(ukr);
-}
-
-void Slovo::setEng(const std::string& eng) {
-    if (eng.empty()) throw EmptyWordException();
-    if (eng_) *eng_ = eng;
-    else      eng_ = new std::string(eng);
-}
-
-bool Slovo::operator<(const Slovo& other) const {
-    return compareAlphabetical(getUkr(), other.getUkr()) < 0;
-}
-
-bool Slovo::operator>=(const Slovo& other) const {
-    return compareAlphabetical(getUkr(), other.getUkr()) >= 0;
-}
-
-bool Slovo::operator==(const Slovo& other) const {
-    return compareAlphabetical(getUkr(), other.getUkr()) == 0;
-}
-
-static std::string show(const std::string* p) {
-    return p ? *p : std::string("<не ініціалізовано>");
-}
-
-std::ostream& operator<<(std::ostream& os, const Slovo& w) {
-    os << show(w.ukr_) << " - " << show(w.eng_);
-    return os;
-}
-
-
-int Slovnyk::indexOf(const std::string& ukr) const {
-    for (std::size_t i = 0; i < words_.size(); ++i)
-        if (compareAlphabetical(words_[i].getUkr(), ukr) == 0)
-            return static_cast<int>(i);
-    return -1;
-}
-
-Slovnyk Slovnyk::operator+(const Slovo& w) const {
-    const std::string& key = w.getUkr();
-    (void)w.getEng();
-    if (indexOf(key) != -1) throw DuplicateWordException(key);
-
-    Slovnyk result(*this);
-    result.words_.push_back(w);
-    return result;
-}
-
-Slovnyk Slovnyk::operator-(const Slovo& w) const {
-    const std::string& key = w.getUkr();
-    int idx = indexOf(key);
-    if (idx < 0) throw WordNotFoundException(key);
-
-    Slovnyk result(*this);
-    result.words_.erase(result.words_.begin() + idx);
-    return result;
-}
-
-void Slovnyk::sort() {
-    sort(Language::Ukrainian);
-}
-
-void Slovnyk::sort(Language lang) {
-    std::sort(words_.begin(), words_.end(),
-        [lang](const Slovo& a, const Slovo& b) {
-            if (lang == Language::Ukrainian) return a < b;
-            return compareAlphabetical(a.getEng(), b.getEng()) < 0;
-        });
-}
-
-const Slovo& Slovnyk::search(const std::string& word, Language lang) const {
-    for (const Slovo& w : words_) {
-        const std::string& key = (lang == Language::Ukrainian) ? w.getUkr() : w.getEng();
-        if (compareAlphabetical(key, word) == 0) return w;
-    }
-    throw WordNotFoundException(word);
-}
-
-void Slovnyk::print() const {
-    if (words_.empty()) {
-        std::cout << "  (словник порожній)\n";
-        return;
-    }
-    int n = 1;
-    for (const Slovo& w : words_)
-        std::cout << "  " << n++ << ". " << w << '\n';
-}
-
-std::size_t Slovnyk::size() const {
-    return words_.size();
-}
-
-
-using namespace std;
-
-template <typename Action>
-void tryRun(const string& title, Action action) {
-    cout << "-> " << title << '\n';
-    try {
-        action();
-    }
-    catch (const NullPointerException& e)   { cout << "   [NullPointerException] "   << e.what() << '\n'; }
-    catch (const WordNotFoundException& e)  { cout << "   [WordNotFoundException] "  << e.what() << '\n'; }
-    catch (const DuplicateWordException& e) { cout << "   [DuplicateWordException] " << e.what() << '\n'; }
-    catch (const EmptyWordException& e)     { cout << "   [EmptyWordException] "     << e.what() << '\n'; }
-    catch (const DictException& e)          { cout << "   [DictException] "          << e.what() << '\n'; }
-    catch (const exception& e)              { cout << "   [std::exception] "         << e.what() << '\n'; }
-}
-
-
-void processDataSet(const string& title, Slovnyk dict,
-                    const string& findUkr, const string& findEng,
-                    const Slovo& removeWord) {
-    cout << "\n===== " << title << " =====\n";
-    cout << "Словник до сортування:\n";
-    dict.print();
-
-    dict.sort();
-    cout << "\nСортування за українським словом:\n";
-    dict.print();
-
-    dict.sort(Language::English);
-    cout << "\nСортування за англійським перекладом:\n";
-    dict.print();
-
-    cout << '\n';
-    tryRun("Пошук за українським словом \"" + findUkr + "\"", [&] {
-        cout << "   Знайдено: " << dict.search(findUkr) << '\n';
-    });
-    tryRun("Пошук за англійським перекладом \"" + findEng + "\"", [&] {
-        cout << "   Знайдено: " << dict.search(findEng, Language::English) << '\n';
-    });
-    tryRun("Видалення слова (операція -)", [&] {
-        dict = dict - removeWord;
-        cout << "   Видалено: " << removeWord << "\n   Слів у словнику: " << dict.size() << '\n';
-    });
-    dict.print();
-}
-
+// ============================================================================
+// Головна функція програми
+// ============================================================================
 int main() {
 #ifdef _WIN32
-    SetConsoleOutputCP(CP_UTF8);
+    SetConsoleOutputCP(65001);
+    SetConsoleCP(65001);
 #endif
 
-    Slovnyk set1;
-    set1 = set1 + Slovo("яблуко", "apple")
-                + Slovo("їжак", "hedgehog")
-                + Slovo("банан", "banana")
-                + Slovo("ґанок", "porch")
-                + Slovo("дім", "house")
-                + Slovo("єнот", "raccoon")
-                + Slovo("гриб", "mushroom");
-    processDataSet("Комплект даних 1", set1, "гриб", "house", Slovo("банан", "banana"));
+    std::cout << "ЛАБОРАТОРНА РОБОТА №3. ВАРІАНТ 11 (КЛАС ПРЯМОКУТНИК)\n";
+    std::cout << "-----------------------------------------------------\n\n";
 
-    Slovnyk set2;
-    set2 = set2 + Slovo("книга", "book")
-                + Slovo("ліс", "forest")
-                + Slovo("вода", "water")
-                + Slovo("сонце", "sun")
-                + Slovo("небо", "sky")
-                + Slovo("мова", "language");
-    processDataSet("Комплект даних 2", set2, "небо", "water", Slovo("ліс", "forest"));
+    // --- КОМПЛЕКТ ВХІДНИХ ДАНИХ №1 (цілочисельні сторони: a = 3.0, b = 4.0) ---
+    try {
+        Rectangle rect1(3.0, 4.0);
+        rect1.printInfo("Комплект №1: Початковий прямокутник (a = 3, b = 4)");
 
-    cout << "\n===== Порівняння слів (<, >=) =====\n" << boolalpha;
-    Slovo a("ґанок", "porch"), b("дім", "house"), c("єнот", "raccoon"), d("їжак", "hedgehog");
-    cout << a.getUkr() << " < "  << b.getUkr() << " : " << (a < b)  << '\n';
-    cout << c.getUkr() << " >= " << d.getUkr() << " : " << (c >= d) << '\n';
-    cout << d.getUkr() << " >= " << c.getUkr() << " : " << (d >= c) << '\n';
+        ++rect1; // Пропорційне збільшення (відношення a/b = 0.75 зберігається)
+        rect1.printInfo("Комплект №1: Після префіксного ++rect1");
 
-    cout << "\n===== Виняткові ситуації =====\n";
-    Slovnyk dict = set1;
+        --rect1; // Пропорційне зменшення (повернення до початкових розмірів)
+        rect1.printInfo("Комплект №1: Після префіксного --rect1");
 
-    tryRun("Читання неініціалізованого поля-вказівника", [] {
-        Slovo empty;
-        cout << empty.getUkr();
-    });
-    tryRun("Слово без перекладу (eng_ = nullptr)", [] {
-        Slovo half;
-        half.setUkr("вікно");
-        cout << half.getEng();
-    });
-    tryRun("Порожній переклад у конструкторі", [] {
-        Slovo bad("кіт", "");
-        (void)bad;
-    });
-    tryRun("Додавання слова, яке вже є у словнику", [&] {
-        dict = dict + Slovo("дім", "house");
-    });
-    tryRun("Додавання неініціалізованого слова", [&] {
-        dict = dict + Slovo();
-    });
-    tryRun("Видалення відсутнього слова", [&] {
-        dict = dict - Slovo("кіт", "cat");
-    });
-    tryRun("Пошук відсутнього слова", [&] {
-        cout << dict.search("зебра");
-    });
+        std::cout << std::fixed << std::setprecision(2);
+        std::cout << "\nДемонстрація перевантажених методів calculateArea():\n";
+        std::cout << "  1) Поточна площа: " << rect1.calculateArea() << "\n";
+        std::cout << "  2) Площа при масштабі k = 2.0: " << rect1.calculateArea(2.0) << "\n";
+        std::cout << "  3) Площа для сторін (6.0, 7.0): " << rect1.calculateArea(6.0, 7.0) << "\n\n";
+    }
+    catch (const RectangleException& ex) {
+        std::cerr << "[Виняток у Комплекті №1]: " << ex.what() << "\n\n";
+    }
+
+    // --- КОМПЛЕКТ ВХІДНИХ ДАНИХ №2 (дробові сторони: a = 5.5, b = 8.2) ---
+    try {
+        Rectangle rect2;
+        rect2.setSides(5.5, 8.2);
+        std::cout << "Комплект №2 (стислий формат): ";
+        rect2.printInfo(true);
+
+        Rectangle beforeInc = rect2++; // Постфіксне пропорційне збільшення
+        std::cout << "Комплект №2 до постфіксного rect2++ : ";
+        beforeInc.printInfo(true);
+        std::cout << "Комплект №2 після постфіксного rect2++: ";
+        rect2.printInfo(true);
+        std::cout << "\n";
+    }
+    catch (const RectangleException& ex) {
+        std::cerr << "[Виняток у Комплекті №2]: " << ex.what() << "\n\n";
+    }
+
+    // --- ТЕСТУВАННЯ ОБРОБКИ ВИНЯТКОВИХ СИТУАЦІЙ ---
+    std::cout << "=== Тестування виняткових ситуацій ===\n";
+
+    // Тест 1: Спроба читання полів неініціалізованого прямокутника
+    try {
+        Rectangle emptyRect;
+        std::cout << "Спроба прочитати площу порожнього прямокутника...\n";
+        double s = emptyRect.getArea();
+        std::cout << "Площа: " << s << "\n";
+    }
+    catch (const UninitializedRectangleException& ex) {
+        // Похідний виняток перехоплюється раніше за базовий
+        std::cerr << "  [Перехоплено UninitializedRectangleException] " << ex.what() << "\n";
+    }
+    catch (const RectangleException& ex) {
+        std::cerr << "  [Перехоплено базовий виняток] " << ex.what() << "\n";
+    }
+
+    // Тест 2: Передача некоректної (від'ємної) сторони
+    try {
+        std::cout << "Спроба створити прямокутник зі сторонами (-4.0, 5.0)...\n";
+        Rectangle invalidRect(-4.0, 5.0);
+    }
+    catch (const InvalidDimensionException& ex) {
+        std::cerr << "  [Перехоплено InvalidDimensionException] " << ex.what() << "\n";
+    }
+    catch (const RectangleException& ex) {
+        std::cerr << "  [Перехоплено базовий виняток] " << ex.what() << "\n";
+    }
+
+    // Тест 3: Надмірне зменшення сторін оператором --
+    try {
+        Rectangle smallRect(0.8, 1.6);
+        std::cout << "Спроба застосувати -- до прямокутника зі стороною a = 0.8...\n";
+        --smallRect;
+    }
+    catch (const InvalidDimensionException& ex) {
+        std::cerr << "  [Перехоплено InvalidDimensionException] " << ex.what() << "\n";
+    }
+    catch (const RectangleException& ex) {
+        std::cerr << "  [Перехоплено базовий виняток] " << ex.what() << "\n";
+    }
+
+    // --- ДОДАТКОВЕ ІНТЕРАКТИВНЕ ВВЕДЕННЯ КОРИСТУВАЧА ---
+    std::cout << "\n=== Перевірка з власними даними користувача ===\n";
+    try {
+        double userA, userB;
+        std::cout << "Введіть сторони прямокутника a та b через пробіл: ";
+        if (!(std::cin >> userA >> userB)) {
+            throw InvalidDimensionException("введено нечислові символи замість довжин сторін.");
+        }
+        Rectangle userRect(userA, userB);
+        userRect.printInfo("Ваш прямокутник");
+    }
+    catch (const RectangleException& ex) {
+        std::cerr << "  [Помилка введення] " << ex.what() << "\n";
+    }
 
     return 0;
 }
