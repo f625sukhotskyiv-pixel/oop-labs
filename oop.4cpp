@@ -1,194 +1,286 @@
-
 #include <iostream>
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <cmath>
+#include <iomanip>
+#include <stdexcept>
 #include <vector>
 
-class SportGame {
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
+constexpr double PI = 3.14159265358979323846;
+
+bool g_traceLifecycle = false;
+
+class Circle {
 protected:
-    std::string name;
-    int playersPerTeam;
-    int matchDuration;
-    bool isTeamSport;
+    double radius;
 
 public:
-    SportGame()
-        : name("Невідома гра"), playersPerTeam(1), matchDuration(60), isTeamSport(false) {
-        std::cout << "[Конструктор] SportGame за замовчуванням: " << name << "\n";
-    }
-
-    SportGame(const std::string& name, int playersPerTeam, int matchDuration, bool isTeamSport = true)
-        : name(name), playersPerTeam(playersPerTeam), matchDuration(matchDuration), isTeamSport(isTeamSport) {
-        std::cout << "[Конструктор] SportGame з параметрами: " << this->name << "\n";
-    }
-
-    virtual ~SportGame() {
-        std::cout << "[Деструктор] SportGame знищено: " << name << "\n";
-    }
-
-    void setMatchDuration(int minutes) {
-        if (minutes > 0) {
-            matchDuration = minutes;
+    explicit Circle(double r = 1.0) {
+        if (r <= 0.0) {
+            throw std::invalid_argument("Радіус кола має бути додатним числом.");
+        }
+        radius = r;
+        if (g_traceLifecycle) {
+            std::cout << "[Конструктор Circle] Створено коло з радіусом R = " << radius << "\n";
         }
     }
 
-    int getTotalPlayers() const {
-        return isTeamSport ? playersPerTeam * 2 : playersPerTeam;
+    virtual ~Circle() {
+        if (g_traceLifecycle) {
+            std::cout << "[Деструктор Circle] Знищено коло з радіусом R = " << radius << "\n";
+        }
     }
 
-    std::string getName() const {
-        return name;
+    double getRadius() const {
+        return radius;
     }
 
-    virtual void display(std::ostream& out = std::cout) const {
-        out << "Спортивна гра: " << name << "\n"
-            << "  Тип гри: " << (isTeamSport ? "Командна" : "Індивідуальна") << "\n"
-            << "  Гравців у команді: " << playersPerTeam
-            << " (усього на майданчику: " << getTotalPlayers() << ")\n"
-            << "  Тривалість матчу: " << matchDuration << " хв\n";
+    double getArea() const {
+        return PI * radius * radius;
     }
 
-    virtual std::string toString() const {
+    double getCircumference() const {
+        return 2.0 * PI * radius;
+    }
+
+    virtual std::string getInfo() const {
         std::ostringstream oss;
-        oss << "[" << name << " | " << playersPerTeam << "x" << playersPerTeam
-            << " | " << matchDuration << " хв]";
+        oss << std::fixed << std::setprecision(4);
+        oss << "Клас: КОЛО\n"
+            << "  Радіус (R):        " << radius << " см\n"
+            << "  Діаметр (D):       " << (2.0 * radius) << " см\n"
+            << "  Довжина кола (L):  " << getCircumference() << " см\n"
+            << "  Площа круга (S):   " << getArea() << " см^2\n";
         return oss.str();
     }
 
-    friend std::ostream& operator<<(std::ostream& out, const SportGame& game) {
-        game.display(out);
-        return out;
+    virtual void printInfo(std::ostream& out = std::cout) const {
+        out << getInfo();
     }
 };
 
-class Football : public SportGame {
-private:
-    std::string leagueName;
-    std::string fieldSurface;
-    int homeScore;
-    int awayScore;
+class RightTriangle {
+protected:
+    double legA;
+    double legB;
 
 public:
-    Football()
-        : SportGame("Футбол", 11, 90, true),
-          leagueName("Товариський матч"), fieldSurface("Натуральний газон"),
-          homeScore(0), awayScore(0) {
-        std::cout << "  -> [Конструктор] Football за замовчуванням (" << leagueName << ")\n";
-    }
-
-    Football(const std::string& name, int playersPerTeam, int matchDuration,
-             const std::string& leagueName, const std::string& fieldSurface,
-             int homeScore = 0, int awayScore = 0)
-        : SportGame(name, playersPerTeam, matchDuration, true),
-          leagueName(leagueName), fieldSurface(fieldSurface),
-          homeScore(homeScore), awayScore(awayScore) {
-        std::cout << "  -> [Конструктор] Football з параметрами (" << this->leagueName << ")\n";
-    }
-
-    ~Football() override {
-        std::cout << "  -> [Деструктор] Football знищено (" << leagueName << ")\n";
-    }
-
-    void recordGoal(bool isHomeTeam) {
-        if (isHomeTeam) {
-            ++homeScore;
-        } else {
-            ++awayScore;
+    RightTriangle(double a = 3.0, double b = 4.0) {
+        if (a <= 0.0 || b <= 0.0) {
+            throw std::invalid_argument("Катети прямокутного трикутника мають бути додатними.");
+        }
+        legA = a;
+        legB = b;
+        if (g_traceLifecycle) {
+            std::cout << "[Конструктор RightTriangle] Створено трикутник з катетами a = "
+                      << legA << ", b = " << legB << "\n";
         }
     }
 
-    std::string getMatchResult() const {
-        std::ostringstream oss;
-        oss << homeScore << ":" << awayScore << " (";
-        if (homeScore > awayScore) {
-            oss << "перемога господарів";
-        } else if (awayScore > homeScore) {
-            oss << "перемога гостей";
-        } else {
-            oss << "нічия";
+    virtual ~RightTriangle() {
+        if (g_traceLifecycle) {
+            std::cout << "[Деструктор RightTriangle] Знищено трикутник з катетами a = "
+                      << legA << ", b = " << legB << "\n";
         }
-        oss << ")";
-        return oss.str();
     }
 
-    void display(std::ostream& out = std::cout) const override {
-        SportGame::display(out);
-        out << "  Турнір/Ліга: " << leagueName << "\n"
-            << "  Покриття поля: " << fieldSurface << "\n"
-            << "  Поточний рахунок: " << getMatchResult() << "\n";
+    double getLegA() const { return legA; }
+    double getLegB() const { return legB; }
+
+    double getHypotenuse() const {
+        return std::hypot(legA, legB);
     }
 
-    std::string toString() const override {
+    double getArea() const {
+        return 0.5 * legA * legB;
+    }
+
+    double getPerimeter() const {
+        return legA + legB + getHypotenuse();
+    }
+
+    virtual std::string getInfo() const {
         std::ostringstream oss;
-        oss << SportGame::toString() << " -> Ліга: " << leagueName
-            << ", Покриття: " << fieldSurface
-            << ", Рахунок: " << homeScore << ":" << awayScore;
+        oss << std::fixed << std::setprecision(4);
+        oss << "Клас: ПРЯМОКУТНИЙ ТРИКУТНИК\n"
+            << "  Катет a:           " << legA << " см\n"
+            << "  Катет b:           " << legB << " см\n"
+            << "  Гіпотенуза c:      " << getHypotenuse() << " см\n"
+            << "  Периметр (P):      " << getPerimeter() << " см\n"
+            << "  Площа (S):         " << getArea() << " см^2\n";
         return oss.str();
+    }
+
+    virtual void printInfo(std::ostream& out = std::cout) const {
+        out << getInfo();
     }
 };
 
-void saveGamesToFile(const std::string& filename, const std::vector<const SportGame*>& games) {
-    std::ofstream outFile(filename, std::ios::out | std::ios::trunc);
+class InscribedRightTriangle : public Circle, public RightTriangle {
+public:
+    InscribedRightTriangle(double a, double b)
+        : Circle(std::hypot(a, b) / 2.0), RightTriangle(a, b) {
+        if (g_traceLifecycle) {
+            std::cout << "[Конструктор InscribedRightTriangle] Вписаний трикутник створено (R = c/2 = "
+                      << radius << ")\n";
+        }
+    }
+
+    ~InscribedRightTriangle() override {
+        if (g_traceLifecycle) {
+            std::cout << "[Деструктор InscribedRightTriangle] Знищено вписаний трикутник\n";
+        }
+    }
+
+    static InscribedRightTriangle fromRadiusAndLeg(double r, double a) {
+        if (r <= 0.0 || a <= 0.0) {
+            throw std::invalid_argument("Радіус і катет мають бути додатними числами.");
+        }
+        double diameter = 2.0 * r;
+        if (a >= diameter) {
+            throw std::invalid_argument("Катет вписаного прямокутного трикутника має бути меншим за діаметр кола (a < 2R).");
+        }
+        double b = std::sqrt(diameter * diameter - a * a);
+        return InscribedRightTriangle(a, b);
+    }
+
+    double getCircleArea() const {
+        return Circle::getArea();
+    }
+
+    double getTriangleArea() const {
+        return RightTriangle::getArea();
+    }
+
+    double getFillPercentage() const {
+        return (RightTriangle::getArea() / Circle::getArea()) * 100.0;
+    }
+
+    std::string getInfo() const override {
+        std::ostringstream oss;
+        oss << std::fixed << std::setprecision(4);
+        oss << "============================================================\n"
+            << "Клас: ПРЯМОКУТНИЙ ТРИКУТНИК, ВПИСАНИЙ У КОЛО\n"
+            << "------------------------------------------------------------\n"
+            << "[Параметри трикутника]\n"
+            << "  Катет a:               " << legA << " см\n"
+            << "  Катет b:               " << legB << " см\n"
+            << "  Гіпотенуза c:          " << getHypotenuse() << " см\n"
+            << "  Периметр трикутника:   " << getPerimeter() << " см\n"
+            << "  Площа трикутника:      " << RightTriangle::getArea() << " см^2\n"
+            << "[Параметри описаного кола]\n"
+            << "  Радіус кола (R = c/2): " << radius << " см\n"
+            << "  Довжина кола (L):      " << getCircumference() << " см\n"
+            << "  Площа круга (S):       " << Circle::getArea() << " см^2\n"
+            << "[Геометричне співвідношення]\n"
+            << std::setprecision(2)
+            << "  Заповнення площі круга: " << getFillPercentage() << " %\n"
+            << "============================================================\n";
+        return oss.str();
+    }
+
+    void printInfo(std::ostream& out = std::cout) const override {
+        out << getInfo();
+    }
+};
+
+int main() {
+#ifdef _WIN32
+    SetConsoleOutputCP(CP_UTF8);
+    SetConsoleCP(CP_UTF8);
+#endif
+
+    const std::string outputFileName = "variant11_results.txt";
+
+    std::cout << "=== 1. ДЕМОНСТРАЦІЯ ПОРЯДКУ ВИКЛИКУ КОНСТРУКТОРІВ ТА ДЕСТРУКТОРІВ ===\n";
+    {
+        g_traceLifecycle = true;
+        InscribedRightTriangle demoObj(3.0, 4.0);
+        g_traceLifecycle = false;
+        std::cout << "--- Вихід із локального блоку видимості ---\n";
+        g_traceLifecycle = true;
+    }
+    g_traceLifecycle = false;
+
+    std::cout << "\n=== 2. ЗЧИТУВАННЯ ВХІДНИХ КОМПЛЕКТІВ ЧЕРЕЗ РЯДКОВИЙ ПОТІК (istringstream) ===\n";
+    std::string rawDatasets =
+        "LEGS 3.0 4.0\n"
+        "LEGS 5.0 12.0\n"
+        "RADIUS_LEG 5.0 6.0\n";
+
+    std::istringstream inputStream(rawDatasets);
+    std::vector<InscribedRightTriangle> figures;
+
+    std::string mode;
+    double val1 = 0.0, val2 = 0.0;
+    while (inputStream >> mode >> val1 >> val2) {
+        try {
+            if (mode == "LEGS") {
+                figures.emplace_back(val1, val2);
+            } else if (mode == "RADIUS_LEG") {
+                figures.push_back(InscribedRightTriangle::fromRadiusAndLeg(val1, val2));
+            }
+        } catch (const std::exception& ex) {
+            std::cerr << "Помилка вхідних даних: " << ex.what() << "\n";
+        }
+    }
+
+    Circle baseCircle(5.0);
+    RightTriangle baseTriangle(6.0, 8.0);
+
+    std::ofstream outFile(outputFileName, std::ios::out | std::ios::trunc);
     if (!outFile.is_open()) {
-        std::cerr << "Помилка: не вдалося відкрити файл " << filename << " для запису!\n";
-        return;
+        std::cerr << "Не вдалося відкрити файл " << outputFileName << " для запису!\n";
+        return 1;
     }
 
-    outFile << "=== ЗВІТ ПРО СПОРТИВНІ ІГРИ ТА ФУТБОЛЬНІ МАТЧІ ===\n\n";
-    for (size_t i = 0; i < games.size(); ++i) {
-        outFile << "Запис #" << (i + 1) << ":\n";
-        outFile << *games[i];
-        outFile << "Короткий рядок (ostringstream): " << games[i]->toString() << "\n";
-        outFile << "--------------------------------------------------\n";
+    outFile << "ЗВІТ ПРО РОБОТУ КЛАСІВ (ВАРІАНТ 11)\n\n";
+    outFile << "--- Окремі базові класи ---\n";
+    baseCircle.printInfo(outFile);
+    outFile << "\n";
+    baseTriangle.printInfo(outFile);
+    outFile << "\n--- Об'єкти похідного класу (множинне успадкування) ---\n";
+
+    for (size_t i = 0; i < figures.size(); ++i) {
+        std::cout << "\nКомплект вхідних даних #" << (i + 1) << ":\n";
+        figures[i].printInfo(std::cout);
+
+        outFile << "\nКомплект #" << (i + 1) << ":\n";
+        figures[i].printInfo(outFile);
     }
 
     outFile.close();
-    std::cout << "\n[Файл] Дані успішно записано у файл '" << filename << "'.\n";
-}
 
-void readGamesFromFile(const std::string& filename) {
-    std::ifstream inFile(filename, std::ios::in);
+    std::cout << "\n=== 3. ПЕРЕВІРКА ЗЧИТУВАННЯ З ФАЙЛУ (ifstream) ===\n";
+    std::ifstream inFile(outputFileName, std::ios::in);
     if (!inFile.is_open()) {
-        std::cerr << "Помилка: не вдалося відкрити файл " << filename << " для читання!\n";
-        return;
+        std::cerr << "Не вдалося відкрити файл " << outputFileName << " для читання!\n";
+        return 1;
     }
 
-    std::cout << "\n=== ВМІСТ ФАЙЛУ '" << filename << "' ===\n";
     std::string line;
+    int lineCount = 0;
+    size_t charCount = 0;
     while (std::getline(inFile, line)) {
-        std::cout << line << "\n";
+        ++lineCount;
+        charCount += line.size();
     }
     inFile.close();
-}
 
-int main() {
-    std::cout << "=== 1. СТВОРЕННЯ ОБ'ЄКТІВ (ПОРЯДОК КОНСТРУКТОРІВ) ===\n";
+    std::cout << "Дані успішно записано у файл '" << outputFileName << "' та перевірено.\n"
+              << "Зчитано рядків: " << lineCount << ", символів: " << charCount << ".\n";
 
-    Football classicMatch("Футбол (класичний)", 11, 90, "Українська Прем'єр-Ліга", "Натуральний газон", 2, 1);
-    Football futsalMatch("Футзал", 5, 40, "Екстра-ліга України", "Паркет", 3, 3);
-    SportGame basketball("Баскетбол", 5, 40, true);
-
-    std::cout << "\n=== 2. ДЕМОНСТРАЦІЯ УСПАДКОВАНИХ ТА ВЛАСНИХ МЕТОДІВ ===\n";
-    classicMatch.setMatchDuration(94);
-    futsalMatch.recordGoal(true);
-
-    std::cout << "Усього гравців на полі у класичному футболі: "
-              << classicMatch.getTotalPlayers() << "\n";
-    std::cout << "Усього гравців на майданчику у футзалі: "
-              << futsalMatch.getTotalPlayers() << "\n";
-
-    std::vector<const SportGame*> games = { &classicMatch, &futsalMatch, &basketball };
-
-    std::cout << "\n=== 3. ВИВЕДЕННЯ У КОНСОЛЬ ===\n";
-    for (const auto* game : games) {
-        std::cout << *game << "\n";
+    std::cout << "\n=== 4. ПЕРЕВІРКА ОБРОБКИ НЕКОРЕКТНИХ ВХІДНИХ ДАНИХ ===\n";
+    try {
+        auto invalidObj = InscribedRightTriangle::fromRadiusAndLeg(5.0, 12.0);
+    } catch (const std::invalid_argument& e) {
+        std::cout << "Перехоплено виняток валідації: " << e.what() << "\n";
     }
 
-    const std::string fileName = "sport_games_report.txt";
-    saveGamesToFile(fileName, games);
-    readGamesFromFile(fileName);
-
-    std::cout << "=== 4. ЗАВЕРШЕННЯ ПРОГРАМИ (ПОРЯДОК ДЕСТРУКТОРІВ) ===\n";
     return 0;
 }
