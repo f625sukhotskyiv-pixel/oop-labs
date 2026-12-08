@@ -1,156 +1,502 @@
 #include <iostream>
+#include <iomanip>
 #include <limits>
-#include <clocale>
-#ifdef _WIN32
+#include <stdexcept>
 #include <Windows.h>
-#endif
+
 using namespace std;
 
-class List
+class ConsolIO
 {
-    struct Node
+public:
+    static double GetDouble(istream& is)
     {
-        int data;
-        Node* next;
-        Node(int d, Node* n) : data(d), next(n) {}
-    };
-    Node* head;
-    int count;
-
-    void copyFrom(const List& other)
-    {
-        Node* tail = nullptr;
-        for (Node* p = other.head; p != nullptr; p = p->next)
+        double value;
+        while (true)
         {
-            Node* n = new Node(p->data, nullptr);
-            if (tail) tail->next = n; else head = n;
-            tail = n;
-            count++;
+            is >> value;
+            if (!is.fail() && is.peek() == '\n')
+            {
+                is.get();
+                break;
+            }
+            else
+            {
+                cout << "\n\tНЕКОРЕКТНИЙ ВВІД! Очікується дійсне число. Повторіть: ";
+                is.clear();
+                is.ignore((numeric_limits<streamsize>::max)(), '\n');
+            }
+        }
+        return value;
+    }
+
+    static int GetPositiveInt(istream& is)
+    {
+        int value;
+        while (true)
+        {
+            is >> value;
+            if (!is.fail() && is.peek() == '\n' && value > 0)
+            {
+                is.get();
+                break;
+            }
+            else
+            {
+                cout << "\n\tНЕКОРЕКТНИЙ ВВІД! Очікується ціле число > 0. Повторіть: ";
+                is.clear();
+                is.ignore((numeric_limits<streamsize>::max)(), '\n');
+            }
+        }
+        return value;
+    }
+};
+
+class Vector
+{
+private:
+    int size;
+    double* data;
+
+public:
+    Vector() : size(0), data(nullptr) {}
+
+    Vector(int size, double initVal = 0.0)
+    {
+        if (size <= 0)
+        {
+            this->size = 0;
+            this->data = nullptr;
+            return;
+        }
+        this->size = size;
+        this->data = new double[size];
+        for (int i = 0; i < size; i++)
+        {
+            this->data[i] = initVal;
         }
     }
-public:
-    List() : head(nullptr), count(0) {}
-    List(const List& other) : head(nullptr), count(0) { copyFrom(other); }
-    List& operator=(const List& other)
+
+    Vector(const Vector& other)
     {
-        if (this != &other) { clear(); copyFrom(other); }
+        this->size = other.size;
+        if (this->size > 0)
+        {
+            this->data = new double[this->size];
+            for (int i = 0; i < this->size; i++)
+            {
+                this->data[i] = other.data[i];
+            }
+        }
+        else
+        {
+            this->data = nullptr;
+        }
+    }
+
+    ~Vector()
+    {
+        delete[] data;
+    }
+
+    Vector& operator=(const Vector& other)
+    {
+        if (this == &other)
+            return *this;
+
+        delete[] data;
+        this->size = other.size;
+        if (this->size > 0)
+        {
+            this->data = new double[this->size];
+            for (int i = 0; i < this->size; i++)
+            {
+                this->data[i] = other.data[i];
+            }
+        }
+        else
+        {
+            this->data = nullptr;
+        }
         return *this;
     }
-    ~List() { clear(); }
 
-    void addFirst(int value)
+    int getSize() const { return size; }
+
+    void setSize(int newSize)
     {
-        head = new Node(value, head);
-        count++;
+        if (newSize < 0) return;
+        delete[] data;
+        size = newSize;
+        data = (size > 0) ? new double[size] {0.0} : nullptr;
     }
-    bool removeFirst(int& value)
+
+    double getElement(int index) const
     {
-        if (!head) return false;
-        Node* tmp = head;
-        value = tmp->data;
-        head = head->next;
-        delete tmp;
-        count--;
-        return true;
+        if (index < 0 || index >= size)
+            throw out_of_range("Індекс вектора виходить за межі!");
+        return data[index];
     }
-    bool getFirst(int& value) const
+
+    void setElement(int index, double value)
     {
-        if (!head) return false;
-        value = head->data;
-        return true;
+        if (index < 0 || index >= size)
+            throw out_of_range("Індекс вектора виходить за межі!");
+        data[index] = value;
     }
-    bool isEmpty() const { return head == nullptr; }
-    int getCount() const { return count; }
-    void clear()
+
+    double& operator[](int index)
     {
-        int tmp;
-        while (removeFirst(tmp)) {}
+        if (index < 0 || index >= size)
+            throw out_of_range("Індекс вектора виходить за межі!");
+        return data[index];
     }
+
+    const double& operator[](int index) const
+    {
+        if (index < 0 || index >= size)
+            throw out_of_range("Індекс вектора виходить за межі!");
+        return data[index];
+    }
+
     void show() const
     {
-        if (!head) { cout << "\t[порожньо]" << endl; return; }
-        for (Node* p = head; p != nullptr; p = p->next)
-            cout << "\t" << p->data << endl;
+        for (int i = 0; i < size; i++)
+        {
+            cout << setw(8) << fixed << setprecision(2) << data[i] << " ";
+        }
+        cout << endl;
     }
 };
 
-class Stack
+class Matrix
 {
-    List items;
+private:
+    int rowCount;
+    int colCount;
+    Vector* rows;
+
 public:
-    Stack() { cout << "\t(створено порожній стек)" << endl; }
-    ~Stack() { cout << "\t(стек знищено)" << endl; }
+    Matrix() : rowCount(0), colCount(0), rows(nullptr) {}
 
-    void push(int value) { items.addFirst(value); }
-    bool pop(int& value) { return items.removeFirst(value); }
-    bool peek(int& value) const { return items.getFirst(value); }
-    bool isEmpty() const { return items.isEmpty(); }
-    int size() const { return items.getCount(); }
+    Matrix(int rCount, int cCount, double initVal = 0.0)
+    {
+        if (rCount <= 0 || cCount <= 0)
+        {
+            rowCount = 0;
+            colCount = 0;
+            rows = nullptr;
+            return;
+        }
+        rowCount = rCount;
+        colCount = cCount;
+        rows = new Vector[rowCount];
+        for (int i = 0; i < rowCount; i++)
+        {
+            rows[i] = Vector(colCount, initVal);
+        }
+    }
+
+    Matrix(const Matrix& other)
+    {
+        rowCount = other.rowCount;
+        colCount = other.colCount;
+        if (rowCount > 0 && colCount > 0)
+        {
+            rows = new Vector[rowCount];
+            for (int i = 0; i < rowCount; i++)
+            {
+                rows[i] = other.rows[i];
+            }
+        }
+        else
+        {
+            rows = nullptr;
+        }
+    }
+
+    ~Matrix()
+    {
+        delete[] rows;
+    }
+
+    Matrix& operator=(const Matrix& other)
+    {
+        if (this == &other)
+            return *this;
+
+        delete[] rows;
+        rowCount = other.rowCount;
+        colCount = other.colCount;
+        if (rowCount > 0 && colCount > 0)
+        {
+            rows = new Vector[rowCount];
+            for (int i = 0; i < rowCount; i++)
+            {
+                rows[i] = other.rows[i];
+            }
+        }
+        else
+        {
+            rows = nullptr;
+        }
+        return *this;
+    }
+
+    int getRowCount() const { return rowCount; }
+    int getColCount() const { return colCount; }
+
+    double getElement(int r, int c) const
+    {
+        if (r < 0 || r >= rowCount || c < 0 || c >= colCount)
+            throw out_of_range("Індекс матриці виходить за межі!");
+        return rows[r][c];
+    }
+
+    void setElement(int r, int c, double value)
+    {
+        if (r < 0 || r >= rowCount || c < 0 || c >= colCount)
+            throw out_of_range("Індекс матриці виходить за межі!");
+        rows[r][c] = value;
+    }
+
+    Vector& operator[](int rowIndex)
+    {
+        if (rowIndex < 0 || rowIndex >= rowCount)
+            throw out_of_range("Індекс рядка матриці виходить за межі!");
+        return rows[rowIndex];
+    }
+
+    const Vector& operator[](int rowIndex) const
+    {
+        if (rowIndex < 0 || rowIndex >= rowCount)
+            throw out_of_range("Індекс рядка матриці виходить за межі!");
+        return rows[rowIndex];
+    }
+
+    Matrix add(const Matrix& other) const
+    {
+        if (rowCount != other.rowCount || colCount != other.colCount)
+            throw invalid_argument("Для додавання матриці повинні мати однакову розмірність!");
+
+        Matrix result(rowCount, colCount);
+        for (int i = 0; i < rowCount; i++)
+        {
+            for (int j = 0; j < colCount; j++)
+            {
+                result[i][j] = rows[i][j] + other.rows[i][j];
+            }
+        }
+        return result;
+    }
+
+    Matrix subtract(const Matrix& other) const
+    {
+        if (rowCount != other.rowCount || colCount != other.colCount)
+            throw invalid_argument("Для віднімання матриці повинні мати однакову розмірність!");
+
+        Matrix result(rowCount, colCount);
+        for (int i = 0; i < rowCount; i++)
+        {
+            for (int j = 0; j < colCount; j++)
+            {
+                result[i][j] = rows[i][j] - other.rows[i][j];
+            }
+        }
+        return result;
+    }
+
+    Vector multiplyByVector(const Vector& vec) const
+    {
+        if (colCount != vec.getSize())
+            throw invalid_argument("Кількість стовпців матриці має дорівнювати розміру вектора!");
+
+        Vector result(rowCount, 0.0);
+        for (int i = 0; i < rowCount; i++)
+        {
+            double sum = 0.0;
+            for (int j = 0; j < colCount; j++)
+            {
+                sum += rows[i][j] * vec[j];
+            }
+            result[i] = sum;
+        }
+        return result;
+    }
+
+    Matrix multiplyByMatrix(const Matrix& other) const
+    {
+        if (colCount != other.rowCount)
+            throw invalid_argument("Кількість стовпців першої матриці має дорівнювати кількості рядків другої!");
+
+        Matrix result(rowCount, other.colCount, 0.0);
+        for (int i = 0; i < rowCount; i++)
+        {
+            for (int j = 0; j < other.colCount; j++)
+            {
+                double sum = 0.0;
+                for (int k = 0; k < colCount; k++)
+                {
+                    sum += rows[i][k] * other.rows[k][j];
+                }
+                result[i][j] = sum;
+            }
+        }
+        return result;
+    }
+
     void show() const
     {
-        cout << "\nВміст стека (вершина зверху), елементів: " << size() << endl;
-        items.show();
+        if (rowCount == 0 || colCount == 0)
+        {
+            cout << "\t[Порожня матриця]\n";
+            return;
+        }
+        for (int i = 0; i < rowCount; i++)
+        {
+            rows[i].show();
+        }
     }
 };
 
-int readInt(const char* prompt)
+class MatrixIO
 {
-    int v;
-    while (true)
+public:
+    static Matrix InputMatrix(const char* name)
     {
-        cout << prompt;
-        if (cin >> v) break;
-        cout << "\tНЕКОРЕКТНИЙ ВВІД! Очікується ціле число." << endl;
-        cin.clear();
-        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        cout << "\n--- Введення матриці " << name << " ---\n";
+        cout << "Введіть кількість рядків: ";
+        int r = ConsolIO::GetPositiveInt(cin);
+        cout << "Введіть кількість стовпців: ";
+        int c = ConsolIO::GetPositiveInt(cin);
+
+        Matrix mat(r, c);
+        for (int i = 0; i < r; i++)
+        {
+            for (int j = 0; j < c; j++)
+            {
+                cout << "\t" << name << "[" << i + 1 << "][" << j + 1 << "] = ";
+                double val = ConsolIO::GetDouble(cin);
+                mat.setElement(i, j, val);
+            }
+        }
+        return mat;
     }
-    cin.ignore(numeric_limits<streamsize>::max(), '\n');
-    return v;
-}
+
+    static void OutputMatrix(const Matrix& mat, const char* title)
+    {
+        cout << "\n" << title << " (" << mat.getRowCount() << "x" << mat.getColCount() << "):\n";
+        mat.show();
+    }
+
+    static Vector InputVector(const char* name)
+    {
+        cout << "\n--- Введення вектора " << name << " ---\n";
+        cout << "Введіть розмірність вектора: ";
+        int n = ConsolIO::GetPositiveInt(cin);
+
+        Vector vec(n);
+        for (int i = 0; i < n; i++)
+        {
+            cout << "\t" << name << "[" << i + 1 << "] = ";
+            double val = ConsolIO::GetDouble(cin);
+            vec.setElement(i, val);
+        }
+        return vec;
+    }
+
+    static void OutputVector(const Vector& vec, const char* title)
+    {
+        cout << "\n" << title << " (розмір " << vec.getSize() << "):\n";
+        vec.show();
+    }
+};
 
 int main()
 {
-#ifdef _WIN32
     SetConsoleCP(65001);
     SetConsoleOutputCP(65001);
-#else
-    setlocale(LC_ALL, "");
-#endif
-    Stack st;
-    int choice;
-    do
-    {
-        cout << "\n===== МЕНЮ =====" << endl;
-        cout << "1 - Занести елемент у стек" << endl;
-        cout << "2 - Прочитати елемент зі стека (з видаленням)" << endl;
-        cout << "3 - Переглянути вершину стека" << endl;
-        cout << "4 - Вивести вміст стека" << endl;
-        cout << "0 - Вихід" << endl;
-        choice = readInt("Ваш вибір: ");
 
-        int v;
-        switch (choice)
+    int choice;
+    while (true)
+    {
+        cout << "\n==========================================";
+        cout << "\n  ОПЕРАЦІЇ З МАТРИЦЯМИ ТА ВЕКТОРАМИ (В-11)";
+        cout << "\n==========================================";
+        cout << "\n1. Додавання матриць (A + B)";
+        cout << "\n2. Віднімання матриць (A - B)";
+        cout << "\n3. Множення матриці на вектор (A * V)";
+        cout << "\n4. Множення матриці на матрицю (A * B)";
+        cout << "\n0. Вихід";
+        cout << "\n------------------------------------------";
+        cout << "\nОберіть дію: ";
+
+        choice = static_cast<int>(ConsolIO::GetDouble(cin));
+
+        if (choice == 0)
         {
-        case 1:
-            v = readInt("\tВведіть число: ");
-            st.push(v);
+            cout << "Роботу завершено.\n";
             break;
-        case 2:
-            if (st.pop(v)) cout << "\tПрочитано: " << v << endl;
-            else cout << "\tСтек порожній!" << endl;
-            break;
-        case 3:
-            if (st.peek(v)) cout << "\tВершина: " << v << endl;
-            else cout << "\tСтек порожній!" << endl;
-            break;
-        case 4:
-            st.show();
-            break;
-        case 0:
-            break;
-        default:
-            cout << "\tНевірний пункт меню!" << endl;
         }
-    } while (choice != 0);
+
+        try
+        {
+            switch (choice)
+            {
+            case 1:
+            {
+                Matrix A = MatrixIO::InputMatrix("A");
+                Matrix B = MatrixIO::InputMatrix("B");
+                Matrix C = A.add(B);
+
+                MatrixIO::OutputMatrix(A, "Матриця A");
+                MatrixIO::OutputMatrix(B, "Матриця B");
+                MatrixIO::OutputMatrix(C, "Результат (A + B)");
+                break;
+            }
+            case 2:
+            {
+                Matrix A = MatrixIO::InputMatrix("A");
+                Matrix B = MatrixIO::InputMatrix("B");
+                Matrix C = A.subtract(B);
+
+                MatrixIO::OutputMatrix(A, "Матриця A");
+                MatrixIO::OutputMatrix(B, "Матриця B");
+                MatrixIO::OutputMatrix(C, "Результат (A - B)");
+                break;
+            }
+            case 3:
+            {
+                Matrix A = MatrixIO::InputMatrix("A");
+                Vector V = MatrixIO::InputVector("V");
+                Vector Res = A.multiplyByVector(V);
+
+                MatrixIO::OutputMatrix(A, "Матриця A");
+                MatrixIO::OutputVector(V, "Вектор V");
+                MatrixIO::OutputVector(Res, "Результат (A * V)");
+                break;
+            }
+            case 4:
+            {
+                Matrix A = MatrixIO::InputMatrix("A");
+                Matrix B = MatrixIO::InputMatrix("B");
+                Matrix C = A.multiplyByMatrix(B);
+
+                MatrixIO::OutputMatrix(A, "Матриця A");
+                MatrixIO::OutputMatrix(B, "Матриця B");
+                MatrixIO::OutputMatrix(C, "Результат (A * B)");
+                break;
+            }
+            default:
+                cout << "\nНекоректний пункт меню! Спробуйте ще раз.\n";
+                break;
+            }
+        }
+        catch (const exception& ex)
+        {
+            cout << "\n[ПОМИЛКА ОБЧИСЛЕННЯ]: " << ex.what() << endl;
+        }
+    }
+
     return 0;
 }
