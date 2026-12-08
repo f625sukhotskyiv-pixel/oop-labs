@@ -1,72 +1,107 @@
 #include <iostream>
-#include <string>
-#include <limits>
+#include <iomanip>
+
 #ifdef _WIN32
 #include <windows.h>
 #endif
 
-class Worker {
+using namespace std;
+
+const double PI = 3.14159265358979323846;
+
+class Circle {
 protected:
-    std::string fullName;
-    std::string position;
+    double radius;
 
 public:
-    Worker(const std::string& fullName = "", const std::string& position = "")
-        : fullName(fullName), position(position) {}
-    virtual ~Worker() = default;
+    Circle(double r = 0.0) : radius(r > 0 ? r : 0.0) {}
+    virtual ~Circle() {}
 
-    virtual double calculateSalary() const {
+    void setRadius(double r) {
+        radius = (r > 0) ? r : 0.0;
+    }
+
+    double getRadius() const {
+        return radius;
+    }
+
+    virtual double getLength() const {
+        return 2.0 * PI * radius;
+    }
+
+    virtual double getArea() const {
         return 0.0;
     }
 
-    virtual void printInfo() const {
-        std::cout << "Працівник: " << fullName << " | Посада: " << position << std::endl;
+    virtual double getVolume() const {
+        return 0.0;
+    }
+
+    virtual void show() const {
+        cout << fixed << setprecision(2);
+        cout << "Фігура: Коло" << endl;
+        cout << "Радіус (r): " << radius << endl;
+        cout << "Довжина кола (L): " << getLength() << endl;
     }
 };
 
-class HourlyWorker : public Worker {
+class Disk : public Circle {
+public:
+    Disk(double r = 0.0) : Circle(r) {}
+    virtual ~Disk() {}
+
+    double getArea() const override {
+        return PI * radius * radius;
+    }
+
+    void show() const override {
+        cout << fixed << setprecision(2);
+        cout << "Фігура: Круг" << endl;
+        cout << "Радіус (r): " << radius << endl;
+        cout << "Довжина кола (L): " << getLength() << endl;
+        cout << "Площа круга (S): " << getArea() << endl;
+    }
+};
+
+class Cylinder : public Disk {
 private:
-    double hourlyRate;
-    int hoursWorked;
+    double height;
 
 public:
-    HourlyWorker(const std::string& fullName, const std::string& position, double hourlyRate, int hoursWorked)
-        : Worker(fullName, position), hourlyRate(hourlyRate), hoursWorked(hoursWorked) {}
+    Cylinder(double r = 0.0, double h = 0.0) : Disk(r), height(h > 0 ? h : 0.0) {}
+    virtual ~Cylinder() {}
 
-    double calculateSalary() const override {
-        return hourlyRate * hoursWorked;
+    void setHeight(double h) {
+        height = (h > 0) ? h : 0.0;
     }
 
-    void printInfo() const override {
-        std::cout << "[Погодинна оплата] " << fullName
-                  << " | Посада: " << position
-                  << " | Ставка: " << hourlyRate << " грн/год"
-                  << " | Годин: " << hoursWorked
-                  << " | Зарплата: " << calculateSalary() << " грн" << std::endl;
-    }
-};
-
-class SalariedWorker : public Worker {
-private:
-    double baseSalary;
-    double bonus;
-
-public:
-    SalariedWorker(const std::string& fullName, const std::string& position, double baseSalary, double bonus)
-        : Worker(fullName, position), baseSalary(baseSalary), bonus(bonus) {}
-
-    double calculateSalary() const override {
-        return baseSalary + bonus;
+    double getHeight() const {
+        return height;
     }
 
-    void printInfo() const override {
-        std::cout << "[Оклад] " << fullName
-                  << " | Посада: " << position
-                  << " | Оклад: " << baseSalary << " грн"
-                  << " | Премія: " << bonus << " грн"
-                  << " | Зарплата: " << calculateSalary() << " грн" << std::endl;
+    double getVolume() const override {
+        return getArea() * height;
+    }
+
+    void show() const override {
+        cout << fixed << setprecision(2);
+        cout << "Фігура: Циліндр" << endl;
+        cout << "Радіус основи (r): " << radius << endl;
+        cout << "Висота (h): " << height << endl;
+        cout << "Довжина кола основи (L): " << getLength() << endl;
+        cout << "Площа основи (S): " << getArea() << endl;
+        cout << "Об'єм циліндра (V): " << getVolume() << endl;
     }
 };
+
+void demonstratePolymorphism(Circle* ptr) {
+    ptr->show();
+    cout << "Виклик через вказівник базового класу -> "
+         << "L = " << ptr->getLength()
+         << ", S = " << ptr->getArea()
+         << ", V = " << ptr->getVolume() << endl;
+    cout << "--------------------------------------------------" << endl;
+}
 
 int main() {
 #ifdef _WIN32
@@ -74,66 +109,46 @@ int main() {
     SetConsoleCP(65001);
 #endif
 
-    std::string name1, pos1;
-    double rate;
-    int hours;
+    cout << fixed << setprecision(2);
 
-    std::cout << "=== Введення даних для службовця з погодинною оплатою ===" << std::endl;
-    std::cout << "ПІБ: ";
-    std::getline(std::cin, name1);
-    std::cout << "Посада: ";
-    std::getline(std::cin, pos1);
-    std::cout << "Погодинна ставка (грн): ";
-    std::cin >> rate;
-    std::cout << "Кількість відпрацьованих годин: ";
-    std::cin >> hours;
+    for (int testSet = 1; testSet <= 2; ++testSet) {
+        double rCircle, rDisk, rCylinder, hCylinder;
 
-    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+        cout << "\n=== НАБІР ВХІДНИХ ДАНИХ №" << testSet << " ===" << endl;
 
-    std::string name2, pos2;
-    double salary, bonus;
+        do {
+            cout << "Введіть радіус кола (r > 0): ";
+            cin >> rCircle;
+        } while (rCircle <= 0);
 
-    std::cout << "\n=== Введення даних для службовця з окладом ===" << std::endl;
-    std::cout << "ПІБ: ";
-    std::getline(std::cin, name2);
-    std::cout << "Посада: ";
-    std::getline(std::cin, pos2);
-    std::cout << "Місячний оклад (грн): ";
-    std::cin >> salary;
-    std::cout << "Премія (грн): ";
-    std::cin >> bonus;
+        do {
+            cout << "Введіть радіус круга (r > 0): ";
+            cin >> rDisk;
+        } while (rDisk <= 0);
 
-    if (rate < 0 || hours < 0 || salary < 0 || bonus < 0) {
-        std::cout << "\nПомилка: числові значення не можуть бути від'ємними." << std::endl;
-        return 1;
-    }
+        do {
+            cout << "Введіть радіус основи циліндра (r > 0): ";
+            cin >> rCylinder;
+        } while (rCylinder <= 0);
 
-    HourlyWorker hourlyObj(name1, pos1, rate, hours);
-    SalariedWorker salariedObj(name2, pos2, salary, bonus);
+        do {
+            cout << "Введіть висоту циліндра (h > 0): ";
+            cin >> hCylinder;
+        } while (hCylinder <= 0);
 
-    std::cout << "\n=== 1. Раннє зв'язування (виклик через об'єкти) ===" << std::endl;
-    std::cout << "Зарплата (погодинно): " << hourlyObj.calculateSalary() << " грн" << std::endl;
-    std::cout << "Зарплата (оклад): " << salariedObj.calculateSalary() << " грн" << std::endl;
+        Circle* shapes[3];
+        shapes[0] = new Circle(rCircle);
+        shapes[1] = new Disk(rDisk);
+        shapes[2] = new Cylinder(rCylinder, hCylinder);
 
-    std::cout << "\n=== 2. Пізнє зв'язування (вказівники базового класу Worker*) ===" << std::endl;
-    Worker* staff[2];
-    staff[0] = new HourlyWorker(name1, pos1, rate, hours);
-    staff[1] = new SalariedWorker(name2, pos2, salary, bonus);
+        cout << "\n--- Демонстрація пізнього зв'язування ---" << endl;
+        for (int i = 0; i < 3; ++i) {
+            demonstratePolymorphism(shapes[i]);
+        }
 
-    double totalPayroll = 0.0;
-    for (int i = 0; i < 2; ++i) {
-        staff[i]->printInfo();
-        totalPayroll += staff[i]->calculateSalary();
-    }
-
-    std::cout << "\nЗагальний фонд оплати праці: " << totalPayroll << " грн" << std::endl;
-
-    std::cout << "\n=== 3. Пізнє зв'язування (посилання базового класу Worker&) ===" << std::endl;
-    Worker& refWorker = hourlyObj;
-    std::cout << "Виклик через посилання Worker&: " << refWorker.calculateSalary() << " грн" << std::endl;
-
-    for (int i = 0; i < 2; ++i) {
-        delete staff[i];
+        for (int i = 0; i < 3; ++i) {
+            delete shapes[i];
+        }
     }
 
     return 0;
